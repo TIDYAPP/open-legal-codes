@@ -3,6 +3,7 @@
 import { use, useState, useEffect } from 'react';
 import { useJurisdiction } from '@/lib/jurisdiction-context';
 import type { CaseLawResult, CaseLawResponse, Annotation } from '@/lib/api';
+import { sanitizeHtml, sanitizeSnippet } from '@/lib/sanitize';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
 
@@ -231,26 +232,6 @@ function CaseLawSection({ jurisdictionId, codePath }: { jurisdictionId: string; 
       )}
     </div>
   );
-}
-
-/** Allow only <mark> and <em> tags from CourtListener snippets. */
-function sanitizeSnippet(html: string): string {
-  return html.replace(/<\/?(?!mark\b|em\b)[^>]+>/gi, '');
-}
-
-/** Sanitize and transform container page HTML for safe rendering. */
-function sanitizeHtml(html: string): string {
-  // Strip the leading h1 (already rendered by the page heading)
-  let cleaned = html.replace(/<h1[\s>][\s\S]*?<\/h1>/i, '');
-  // Strip href from <a> tags — publisher links don't work in our app
-  cleaned = cleaned.replace(/<a\b[^>]*>/gi, '<a>');
-  // Allow only safe structural tags
-  const allowed = /^\/?(div|a|h[2-6]|p|ul|ol|li|span|br|small|table|tr|td|th|thead|tbody|strong|b|em|i)\b/i;
-  cleaned = cleaned.replace(/<\/?([^>]+)>/gi, (match, inner) => {
-    if (allowed.test(inner.trim())) return match;
-    return ' ';
-  });
-  return cleaned;
 }
 
 const ANNOTATION_TYPE_LABELS: Record<string, string> = {

@@ -11,13 +11,16 @@ jobs:
     steps:
       - name: Run triage on VPS
         uses: appleboy/ssh-action@v1
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          TRIAGE_GITHUB_TOKEN: ${{ secrets.TRIAGE_GITHUB_TOKEN }}
         with:
           host: ${{ secrets.HETZNER_HOST }}
           username: ${{ secrets.HETZNER_USER }}
           key: ${{ secrets.HETZNER_SSH_KEY }}
+          envs: ANTHROPIC_API_KEY,TRIAGE_GITHUB_TOKEN
           script: |
             cd /opt/open-legal-codes
             git pull origin main
-            export ANTHROPIC_API_KEY="${{ secrets.ANTHROPIC_API_KEY }}"
-            export GITHUB_TOKEN="${{ secrets.TRIAGE_GITHUB_TOKEN }}"
+            export GITHUB_TOKEN="${TRIAGE_GITHUB_TOKEN}"
             npx tsx src/scripts/triage-feedback.ts

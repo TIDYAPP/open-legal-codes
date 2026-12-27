@@ -22,14 +22,18 @@ function handleCodeRequest(c: Context, id: string, path: string, codeId?: string
   if (format === 'xml') {
     const xml = store.getCodeXml(id, path, codeId);
     if (!xml) return notFoundOrCrawling(c, id, `Path '${path}' not found in '${id}'`);
-    c.header('Content-Type', 'application/xml');
+    c.header('Content-Type', 'application/xml; charset=utf-8');
+    c.header('Content-Security-Policy', "sandbox; default-src 'none'");
+    c.header('X-Content-Type-Options', 'nosniff');
     return c.body(xml);
   }
 
   if (format === 'html') {
     const html = store.getCodeHtml(id, path, codeId);
     if (!html) return notFoundOrCrawling(c, id, `Path '${path}' not found in '${id}'`);
-    c.header('Content-Type', 'text/html');
+    c.header('Content-Type', 'text/html; charset=utf-8');
+    c.header('Content-Security-Policy', "sandbox; default-src 'none'");
+    c.header('X-Content-Type-Options', 'nosniff');
     return c.body(html);
   }
 

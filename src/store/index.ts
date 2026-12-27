@@ -287,7 +287,8 @@ export class CodeStore {
     params.push(limit, offset);
 
     return this.db.prepare(
-      `SELECT * FROM feedback ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`
+      `SELECT id, jurisdiction_id, code_id, path, report_type, description, status, triage_notes, created_at, resolved_at
+       FROM feedback ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`
     ).all(...params) as FeedbackRow[];
   }
 
@@ -357,7 +358,8 @@ export class CodeStore {
     params.push(limit, offset);
 
     return this.db.prepare(
-      `SELECT * FROM annotations ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`
+      `SELECT id, target_type, jurisdiction_id, code_id, path, cluster_id, url, title, source_name, source_domain, annotation_type, description, status, triage_notes, created_at, reviewed_at
+       FROM annotations ${where} ORDER BY created_at DESC LIMIT ? OFFSET ?`
     ).all(...params) as AnnotationRow[];
   }
 
@@ -417,7 +419,7 @@ export interface FeedbackRow {
   triage_notes: string | null;
   created_at: string;
   resolved_at: string | null;
-  ip_address: string | null;
+  ip_address?: string | null;
 }
 
 export interface AnnotationRow {
@@ -437,7 +439,7 @@ export interface AnnotationRow {
   triage_notes: string | null;
   created_at: string;
   reviewed_at: string | null;
-  ip_address: string | null;
+  ip_address?: string | null;
 }
 
 export interface TrustedDomainRow {
