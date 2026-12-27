@@ -24,7 +24,7 @@ import { createMcpRoutes } from './mcp-http.js';
 import { store } from './store/index.js';
 import { registryStore } from './registry/store.js';
 import { BRANDING } from './branding.js';
-import { requestLog } from './request-log.js';
+import { requestLog, scrubQueryParams } from './request-log.js';
 
 store.initialize();
 registryStore.initialize();
@@ -78,11 +78,12 @@ api.use('*', async (c, next) => {
   const jurisdiction =
     jIdx !== -1 && segments[jIdx + 1] ? segments[jIdx + 1] : null;
 
-  const query: Record<string, string> = {};
+  const rawQuery: Record<string, string> = {};
   const url = new URL(c.req.url);
   url.searchParams.forEach((v, k) => {
-    query[k] = v;
+    rawQuery[k] = v;
   });
+  const query = scrubQueryParams(rawQuery);
 
   let error: string | null = null;
   if (c.res.status >= 400) {

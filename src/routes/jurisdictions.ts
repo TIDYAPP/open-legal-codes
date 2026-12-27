@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { Hono } from 'hono';
 import type { JurisdictionType } from '../types.js';
 import { store } from '../store/index.js';
@@ -9,16 +10,25 @@ import { triggerAutoCrawl } from '../auto-crawl.js';
 
 export const jurisdictionsRoutes = new Hono();
 
-const ADMIN_SECRET = process.env.ADMIN_SECRET || '';
+function verifyBearerSecret(authHeader: string | undefined, expectedSecret: string): boolean {
+  if (!expectedSecret || !authHeader) return false;
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+  if (!match) return false;
+  const provided = match[1].trim();
+  if (!provided) return false;
+  const providedDigest = createHash('sha256').update(provided).digest();
+  const expectedDigest = createHash('sha256').update(expectedSecret).digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
+}
 
 /**
  * POST /jurisdictions/:id/recrawl
  * Hidden admin endpoint — invalidates cached data and triggers a re-crawl.
- * Requires ?secret= query param matching ADMIN_SECRET env var.
+ * Requires `Authorization: Bearer <ADMIN_SECRET>` header matching ADMIN_SECRET env var.
  */
 jurisdictionsRoutes.post('/:id/recrawl', (c) => {
-  const secret = c.req.query('secret');
-  if (!ADMIN_SECRET || secret !== ADMIN_SECRET) {
+  const adminSecret = process.env.ADMIN_SECRET || '';
+  if (!verifyBearerSecret(c.req.header('authorization'), adminSecret)) {
     return c.json({ error: 'Unauthorized' }, 401);
   }
 

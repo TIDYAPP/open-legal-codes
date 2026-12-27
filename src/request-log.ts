@@ -16,11 +16,45 @@ export interface RequestLogEntry {
   error: string | null;
 }
 
+const SENSITIVE_QUERY_KEYS = new Set([
+  'secret',
+  'token',
+  'key',
+  'password',
+  'authorization',
+  'api_key',
+  'apikey',
+  'auth',
+  'access_token',
+]);
+
+export function scrubQueryParams(query: Record<string, string>): Record<string, string> {
+  const scrubbed: Record<string, string> = {};
+  for (const [k, v] of Object.entries(query)) {
+    const lower = k.toLowerCase();
+    if (
+      SENSITIVE_QUERY_KEYS.has(lower) ||
+      lower.includes('secret') ||
+      lower.includes('token') ||
+      lower.includes('password')
+    ) {
+      scrubbed[k] = '[REDACTED]';
+    } else {
+      scrubbed[k] = v;
+    }
+  }
+  return scrubbed;
+}
+
 class RequestLog {
   async append(entry: RequestLogEntry): Promise<void> {
     try {
       if (!existsSync(LOG_DIR)) await mkdir(LOG_DIR, { recursive: true });
-      await appendFile(LOG_PATH, JSON.stringify(entry) + '\n');
+      const sanitizedEntry: RequestLogEntry = {
+        ...entry,
+        query: scrubQueryParams(entry.query),
+      };
+      await appendFile(LOG_PATH, JSON.stringify(sanitizedEntry) + '\n');
     } catch (err) {
       console.error('[request-log] Write failed:', err);
     }

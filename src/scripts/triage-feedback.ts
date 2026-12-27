@@ -10,6 +10,8 @@
  * Usage: npx tsx src/scripts/triage-feedback.ts
  */
 
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { Octokit } from '@octokit/rest';
 import { CodeStore, type FeedbackRow } from '../store/index.js';
@@ -96,7 +98,29 @@ async function main() {
   console.log(`\nTriage complete: ${results.length} reports processed.`);
 }
 
-async function checkSafety(
+export function stripJsonFences(text: string): string {
+  const trimmed = text.trim();
+  const fenced = /^```(?:json)?\s*\n?([\s\S]*?)\n?\s*```$/i.exec(trimmed);
+  return fenced ? fenced[1].trim() : trimmed;
+}
+
+export function parseSafetyResponse(rawText: string): { safe: boolean; reason: string } {
+  try {
+    const cleaned = stripJsonFences(rawText);
+    const parsed = JSON.parse(cleaned);
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.safe !== 'boolean') {
+      return { safe: false, reason: 'Safety check parse error' };
+    }
+    return {
+      safe: parsed.safe,
+      reason: typeof parsed.reason === 'string' ? parsed.reason : '',
+    };
+  } catch {
+    return { safe: false, reason: 'Safety check parse error' };
+  }
+}
+
+export async function checkSafety(
   anthropic: Anthropic,
   item: FeedbackRow,
 ): Promise<{ safe: boolean; reason: string }> {
@@ -111,13 +135,12 @@ async function checkSafety(
       }],
     });
 
-    const text = response.content[0].type === 'text' ? response.content[0].text : '';
-    const parsed = JSON.parse(text);
-    return { safe: !!parsed.safe, reason: parsed.reason || '' };
+    const text = response.content[0]?.type === 'text' ? response.content[0].text : '';
+    return parseSafetyResponse(text);
   } catch (err: any) {
-    // If safety check fails, assume safe to avoid false dismissals
+    // Fail closed if the safety check cannot complete
     console.warn(`    Safety check error: ${err.message}`);
-    return { safe: true, reason: 'Safety check failed, assuming safe' };
+    return { safe: false, reason: 'Safety check parse error' };
   }
 }
 
@@ -151,8 +174,8 @@ ${sectionPreview}`,
       }],
     });
 
-    const text = response.content[0].type === 'text' ? response.content[0].text : '';
-    const parsed = JSON.parse(text);
+    const text = response.content[0]?.type === 'text' ? response.content[0].text : '';
+    const parsed = JSON.parse(stripJsonFences(text));
     return {
       action: parsed.action || 'investigate',
       reason: parsed.reason || '',
@@ -259,7 +282,12 @@ async function createPR(octokit: Octokit, summary: string) {
   }
 }
 
-main().catch((err) => {
-  console.error('Fatal error:', err);
-  process.exit(1);
-});
+const isMain =
+  Boolean(process.argv[1]) && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+
+if (isMain) {
+  main().catch((err) => {
+    console.error('Fatal error:', err);
+    process.exit(1);
+  });
+}
