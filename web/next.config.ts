@@ -1,5 +1,10 @@
 import type { NextConfig } from 'next';
 
+const CODE_SANDBOX_HEADERS = [
+  { key: 'Content-Security-Policy', value: "sandbox; default-src 'none'" },
+  { key: 'X-Content-Type-Options', value: 'nosniff' },
+];
+
 const nextConfig: NextConfig = {
   // Proxy API requests to the backend server
   async rewrites() {
@@ -22,10 +27,11 @@ const nextConfig: NextConfig = {
     return [
       {
         source: '/api/v1/jurisdictions/:id/code/:path*',
-        headers: [
-          { key: 'Content-Security-Policy', value: "sandbox; default-src 'none'" },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-        ],
+        headers: CODE_SANDBOX_HEADERS,
+      },
+      {
+        source: '/api/v1/jurisdictions/:id/codes/:codeId/code/:path*',
+        headers: CODE_SANDBOX_HEADERS,
       },
     ];
   },
