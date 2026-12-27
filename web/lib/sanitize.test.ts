@@ -30,6 +30,13 @@ describe('sanitizeHtml', () => {
     expect(sanitizeHtml('<iframe src="javascript:alert(1)">fallback</iframe><p>Ok</p>')).toBe('<p>Ok</p>');
   });
 
+  it('strips void embed tags without deleting subsequent statutory text', () => {
+    const out = sanitizeHtml('<embed src="map.pdf"><p>Section 2</p>');
+    expect(out).not.toContain('<embed');
+    expect(out).not.toContain('map.pdf');
+    expect(out).toContain('<p>Section 2</p>');
+  });
+
   it('prevents nested/malformed tag reconstruction and quoted > bypasses', () => {
     const nested = sanitizeHtml('<scr<script>ipt>alert(1)</script>');
     expect(nested).not.toContain('<script');

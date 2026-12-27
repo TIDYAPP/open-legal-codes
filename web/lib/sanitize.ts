@@ -40,7 +40,6 @@ const DROP_CONTENT_TAGS = new Set([
   'template',
   'iframe',
   'object',
-  'embed',
   'svg',
   'math',
 ]);
