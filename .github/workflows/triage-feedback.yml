@@ -19,7 +19,6 @@ jobs:
           username: ${{ secrets.HETZNER_USER }}
           key: ${{ secrets.HETZNER_SSH_KEY }}
           envs: ANTHROPIC_API_KEY,TRIAGE_GITHUB_TOKEN
-          script_stop: true
           script: |
             set -euo pipefail
             cd /opt/open-legal-codes

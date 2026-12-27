@@ -21,10 +21,14 @@ jobs:
           username: ${{ secrets.HETZNER_USER }}
           key: ${{ secrets.HETZNER_SSH_KEY }}
           envs: COURTLISTENER_API_TOKEN,ADMIN_SECRET
-          script_stop: true
           script: |
             set -euo pipefail
             umask 077
+            # Free stale Docker build cache and dangling images before git pull/build
+            df -h / || true
+            docker builder prune -f || true
+            docker image prune -f || true
+            df -h / || true
             cd /opt/open-legal-codes
             git pull origin main
             # Ensure persistent data directories exist
@@ -44,15 +48,12 @@ jobs:
             # Stop standalone containers from pre-compose era (if any)
             docker stop openlegalcodes-api 2>/dev/null && docker rm openlegalcodes-api 2>/dev/null || true
             docker stop caddy 2>/dev/null && docker rm caddy 2>/dev/null || true
-            # Free stale Docker build cache and dangling images before building
-            docker builder prune -f || true
-            docker image prune -f || true
             docker compose build
             docker compose up -d
             docker image prune -f || true
             # Health check
             for i in 1 2 3 4 5 6; do
-              curl -sf http://localhost:3100/ && break
+              curl -sf --max-time 5 http://localhost:3100/ && break
               [ "$i" -eq 6 ] && exit 1
               sleep 5
             done
