@@ -216,7 +216,10 @@ function buildSummary(
     for (const r of needsReview) {
       const item = items.find(i => i.id === r.id)!;
       lines.push(`- **#${r.id}** \`${item.jurisdiction_id}\` \`${item.path}\` (${item.report_type}) — ${r.reason}`);
-      if (item.description) lines.push(`  > ${item.description.slice(0, 200)}`);
+      if (item.description) {
+        const safeDescription = item.description.slice(0, 200).replace(/[\r\n\t]+/g, ' ').replace(/`/g, "'").trim();
+        if (safeDescription) lines.push(`  > \`${safeDescription}\``);
+      }
     }
     lines.push('');
   }
