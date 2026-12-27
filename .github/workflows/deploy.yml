@@ -21,7 +21,10 @@ jobs:
           username: ${{ secrets.HETZNER_USER }}
           key: ${{ secrets.HETZNER_SSH_KEY }}
           envs: COURTLISTENER_API_TOKEN,ADMIN_SECRET
+          script_stop: true
           script: |
+            set -euo pipefail
+            umask 077
             cd /opt/open-legal-codes
             git pull origin main
             # Ensure persistent data directories exist
@@ -31,16 +34,25 @@ jobs:
             cp -rf data/census /root/data/ 2>/dev/null || true
             # Update secrets in .env (preserve other vars)
             touch .env
+            chmod 600 .env
             grep -v '^COURTLISTENER_API_TOKEN=\|^ADMIN_SECRET=' .env > .env.tmp || true
-            echo "COURTLISTENER_API_TOKEN=${COURTLISTENER_API_TOKEN}" >> .env.tmp
-            echo "ADMIN_SECRET=${ADMIN_SECRET}" >> .env.tmp
+            echo "COURTLISTENER_API_TOKEN=${COURTLISTENER_API_TOKEN:-}" >> .env.tmp
+            echo "ADMIN_SECRET=${ADMIN_SECRET:-}" >> .env.tmp
+            chmod 600 .env.tmp
             mv .env.tmp .env
+            chmod 600 .env
             # Stop standalone containers from pre-compose era (if any)
             docker stop openlegalcodes-api 2>/dev/null && docker rm openlegalcodes-api 2>/dev/null || true
             docker stop caddy 2>/dev/null && docker rm caddy 2>/dev/null || true
+            # Free stale Docker build cache and dangling images before building
+            docker builder prune -f || true
+            docker image prune -f || true
             docker compose build
             docker compose up -d
-            docker image prune -f
+            docker image prune -f || true
             # Health check
-            sleep 5
-            curl -sf http://localhost:3100/ || echo "Warning: health check failed, server may still be starting"
+            for i in 1 2 3 4 5 6; do
+              curl -sf http://localhost:3100/ && break
+              [ "$i" -eq 6 ] && exit 1
+              sleep 5
+            done
