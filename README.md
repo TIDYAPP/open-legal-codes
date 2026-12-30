@@ -256,6 +256,12 @@ Example response:
 }
 ```
 
+For section reads, add `cachedOnly=true` to either REST code path to prevent an
+upstream crawl. A missing jurisdiction or section returns HTTP 404 with
+`error.code = NOT_CACHED`. MCP `get_code_text` already reads locally. Set
+`cachedOnly: true` to get an explicit `NOT_CACHED` tool error on misses.
+A cache miss does not establish that a law is absent.
+
 ## CLI Reference
 
 ```bash
