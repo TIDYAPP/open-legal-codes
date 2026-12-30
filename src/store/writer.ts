@@ -1,3 +1,4 @@
+import { load } from 'cheerio';
 import type Database from 'better-sqlite3';
 import type { TocTree, TocNode, Jurisdiction, Code } from '../types.js';
 import { getDb } from './db.js';
@@ -236,6 +237,48 @@ function stripNode(node: any): any {
 
 /** Strip HTML tags and decode common entities */
 export function stripHtml(html: string): string {
+  if (/<table\b/i.test(html)) {
+    const $ = load(html, {}, false);
+    const blocks: string[] = [];
+    let prose: string[] = [];
+    function flush() {
+      const line = prose.join(' ').replace(/\s+/g, ' ').trim();
+      if (line) blocks.push(line);
+      prose = [];
+    }
+
+    const root = $.root()[0];
+    function visit(nodes: typeof root.children) {
+      for (const node of nodes) {
+        if (node.type === 'text') {
+          prose.push(node.data);
+        } else if (node.type === 'tag') {
+          if (node.name !== 'tr') {
+            visit(node.children);
+            continue;
+          }
+          flush();
+          // Preserve blank cells and label spans rather than guessing which
+          // values a merged header applies to.
+          const cells = $(node).children('th,td').toArray().map(cell => {
+            const spans = ['rowspan', 'colspan'].flatMap(name => {
+              const value = $(cell).attr(name);
+              return value && value !== '1' ? [name + '=' + value] : [];
+            });
+            const label = spans.length ? '[' + spans.join(' ') + '] ' : '';
+            const text = $(cell).html() ?? '';
+            return label + stripHtml(text).replace(/\|/g, '\\|');
+          });
+          if (cells.length) blocks.push('| ' + cells.join(' | ') + ' |');
+        }
+      }
+    }
+
+    visit(root.children);
+    flush();
+    return blocks.join('\n');
+  }
+
   return html
     .replace(/<[^>]+>/g, ' ')
     .replace(/&amp;/g, '&')
