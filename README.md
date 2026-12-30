@@ -232,7 +232,7 @@ Base URL: `https://openlegalcodes.org/api/v1`
 | Endpoint | Description |
 |----------|-------------|
 | `GET /jurisdictions` | List jurisdictions (filter: `?state=CA&publisher=municode`) |
-| `GET /jurisdictions/:id` | Jurisdiction metadata |
+| `GET /jurisdictions/:id` | Jurisdiction metadata (add `?coverage=true` for counts of stored and missing sections relative to the cached TOC) |
 | `GET /jurisdictions/:id/toc` | Table of contents (`?depth=2`) |
 | `GET /jurisdictions/:id/toc/*path` | TOC subtree at a path |
 | `GET /jurisdictions/:id/code/*path` | Code text (`?format=text\|xml\|html`) |

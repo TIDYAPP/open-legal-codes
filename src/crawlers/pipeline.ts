@@ -22,7 +22,7 @@ export interface CrawlOptions {
 }
 
 export interface CrawlProgress {
-  phase: 'toc' | 'sections' | 'done';
+  phase: 'toc' | 'sections' | 'partial' | 'done';
   total: number;
   completed: number;
   currentPath?: string;
@@ -102,6 +102,8 @@ export async function runCrawl(
 
   console.log(`\n[crawl] ${jurisdiction.name}: ${codesToCrawl.length} code(s) to crawl`);
 
+  let usableSections = 0;
+
   // Crawl each code sequentially
   for (const code of codesToCrawl) {
     progress.currentCode = code.name;
@@ -164,6 +166,7 @@ export async function runCrawl(
 
       // Skip sections already in DB (unless force re-crawl)
       if (!force && sectionExists.get(jurisdiction.id, code.codeId, node.path)) {
+        usableSections++;
         progress.completed++;
         onProgress?.(progress);
         crawlTracker.updateProgress(jurisdiction.id, progress);
@@ -184,6 +187,7 @@ export async function runCrawl(
         });
 
         await writer.writeSection(jurisdiction.id, node.path, xml, rawContent.html, code.codeId);
+        usableSections++;
       } catch (err: any) {
         progress.errors.push({ path: node.path, error: err.message });
       }
@@ -208,8 +212,7 @@ export async function runCrawl(
   }
 
   // Update jurisdiction registry (only if at least some sections succeeded)
-  const successCount = progress.completed - progress.errors.length;
-  if (successCount > 0) {
+  if (usableSections > 0) {
     const now = new Date().toISOString();
     await writer.updateRegistry({
       ...jurisdiction,
@@ -221,7 +224,7 @@ export async function runCrawl(
     throw new Error(`Crawl failed: all ${progress.errors.length} section fetches failed for ${jurisdiction.name}`);
   }
 
-  progress.phase = 'done';
+  progress.phase = progress.errors.length ? 'partial' : 'done';
   onProgress?.(progress);
   crawlTracker.finish(jurisdiction.id);
 
@@ -230,6 +233,6 @@ export async function runCrawl(
     await (crawler as any).dispose();
   }
 
-  console.log(`\n[crawl] Done. ${progress.completed} sections, ${progress.errors.length} errors.`);
+  console.log(`\n[crawl] ${progress.phase}: ${usableSections}/${progress.total} sections, ${progress.errors.length} errors.`);
   return progress;
 }
