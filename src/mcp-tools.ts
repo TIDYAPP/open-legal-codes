@@ -137,15 +137,22 @@ export function createMcpServer(store: CodeStore): McpServer {
       jurisdiction: z.string().describe('Jurisdiction ID, e.g. "ca-mountain-view"'),
       path: z.string().describe('Code path, e.g. "part-i/article-i/section-100"'),
       code: z.string().optional().describe('Code ID within the jurisdiction. Defaults to the primary code.'),
+      cachedOnly: z.boolean().optional().describe('Report missing local content as NOT_CACHED. This tool always reads locally.'),
     },
-    async ({ jurisdiction, path, code }) => {
+    async ({ jurisdiction, path, code, cachedOnly }) => {
+      const miss = () => ({
+        isError: true,
+        content: [{ type: 'text' as const, text: 'NOT_CACHED: Section unavailable in the local cache' }],
+      });
       const j = store.getJurisdiction(jurisdiction);
       if (!j) {
+        if (cachedOnly) return miss();
         return { content: [{ type: 'text', text: `Jurisdiction '${jurisdiction}' not found. Use list_jurisdictions to see available ones.` }] };
       }
 
       const text = store.getCodeText(jurisdiction, path, code);
       if (!text) {
+        if (cachedOnly) return miss();
         return { content: [{ type: 'text', text: `Code section '${path}' not found in '${jurisdiction}'. Use get_table_of_contents to browse available sections.` }] };
       }
 

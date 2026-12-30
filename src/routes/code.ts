@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { store } from '../store/index.js';
+import { getUsableCachedJurisdiction } from '../cached-jurisdictions.js';
 import { BRANDING } from '../branding.js';
 import { permalinkUrl } from '../permalink.js';
 import { resolveJurisdiction, crawlingResponse, crawlFailedResponse, notFoundResponse, notFoundOrCrawling } from './resolve.js';
@@ -10,18 +11,29 @@ export const codeRoutes = new Hono();
 function handleCodeRequest(c: Context, id: string, path: string, codeId?: string) {
   const format = c.req.query('format') || 'text';
 
-  const resolved = resolveJurisdiction(id);
+  const cachedOnly = c.req.query('cachedOnly') === 'true';
+  const miss = () => {
+    c.header('Cache-Control', 'no-store');
+    return c.json({ error: { code: 'NOT_CACHED', message: 'Section unavailable in the local cache' } }, 404);
+  };
+
+  // Bypass the resolver entirely for cache-only reads: resolving a registry
+  // entry normally starts a background crawl.
+  const resolved = cachedOnly
+    ? { status: 'cached' as const, jurisdiction: getUsableCachedJurisdiction(id) }
+    : resolveJurisdiction(id);
   if (resolved.status === 'not_found') return notFoundResponse(c, `Jurisdiction '${id}' not found`);
   if (resolved.status === 'crawling') return crawlingResponse(c, resolved);
   if (resolved.status === 'crawl_failed') return crawlFailedResponse(c, resolved);
 
   const { jurisdiction } = resolved;
+  if (!jurisdiction) return miss();
 
   c.header('Cache-Control', 'public, s-maxage=604800, stale-while-revalidate=604800');
 
   if (format === 'xml') {
     const xml = store.getCodeXml(id, path, codeId);
-    if (!xml) return notFoundOrCrawling(c, id, `Path '${path}' not found in '${id}'`);
+    if (!xml) return cachedOnly ? miss() : notFoundOrCrawling(c, id, `Path '${path}' not found in '${id}'`);
     c.header('Content-Type', 'application/xml; charset=utf-8');
     c.header('Content-Security-Policy', "sandbox; default-src 'none'");
     c.header('X-Content-Type-Options', 'nosniff');
@@ -30,7 +42,7 @@ function handleCodeRequest(c: Context, id: string, path: string, codeId?: string
 
   if (format === 'html') {
     const html = store.getCodeHtml(id, path, codeId);
-    if (!html) return notFoundOrCrawling(c, id, `Path '${path}' not found in '${id}'`);
+    if (!html) return cachedOnly ? miss() : notFoundOrCrawling(c, id, `Path '${path}' not found in '${id}'`);
     c.header('Content-Type', 'text/html; charset=utf-8');
     c.header('Content-Security-Policy', "sandbox; default-src 'none'");
     c.header('X-Content-Type-Options', 'nosniff');
@@ -38,7 +50,7 @@ function handleCodeRequest(c: Context, id: string, path: string, codeId?: string
   }
 
   const text = store.getCodeText(id, path, codeId);
-  if (!text) return notFoundOrCrawling(c, id, `Path '${path}' not found in '${id}'`);
+  if (!text) return cachedOnly ? miss() : notFoundOrCrawling(c, id, `Path '${path}' not found in '${id}'`);
 
   const tocInfo = store.getTocNode(id, path, codeId);
 
