@@ -122,11 +122,13 @@ jurisdictionsRoutes.get('/:id', (c) => {
   const jurisdiction = getUsableCachedJurisdiction(id);
 
   if (jurisdiction) {
-    c.header('Cache-Control', 'public, s-maxage=604800, stale-while-revalidate=604800');
+    const includeCoverage = c.req.query('coverage') === 'true';
+    c.header('Cache-Control', includeCoverage ? 'no-store' : 'public, s-maxage=604800, stale-while-revalidate=604800');
     return c.json({
       data: {
         ...jurisdiction,
         status: 'cached',
+        ...(includeCoverage ? { coverage: store.getSectionCoverage(id) } : {}),
       },
       meta: { timestamp: new Date().toISOString(), poweredBy: BRANDING.poweredBy },
     });

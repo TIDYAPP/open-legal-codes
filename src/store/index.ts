@@ -122,6 +122,22 @@ export class CodeStore {
     return tree;
   }
 
+  /** Coverage of the stored TOC, independent of when each section was fetched. */
+  getSectionCoverage(jurisdictionId: string) {
+    const { expected, stored } = this.db.prepare(`
+      SELECT COUNT(*) AS expected, COUNT(s.path) AS stored
+      FROM toc_nodes t LEFT JOIN sections s
+        ON s.jurisdiction_id = t.jurisdiction_id AND s.code_id = t.code_id AND s.path = t.path
+      WHERE t.jurisdiction_id = ? AND t.has_content = 1
+    `).get(jurisdictionId) as { expected: number; stored: number };
+    return {
+      status: expected === 0 ? 'unknown' : stored === expected ? 'complete' : 'partial',
+      expected,
+      stored,
+      missing: expected - stored,
+    };
+  }
+
   hasUsableToc(jurisdictionId: string, codeId?: string): boolean {
     if (codeId) {
       const row = this.db.prepare(
@@ -591,6 +607,7 @@ export const store: CodeStore = Object.create(CodeStore.prototype, {
   listCodes: { value(id: string) { return getStore().listCodes(id); }, writable: true, configurable: true },
   getCode: { value(id: string, codeId: string) { return getStore().getCode(id, codeId); }, writable: true, configurable: true },
   getToc: { value(id: string, codeId?: string) { return getStore().getToc(id, codeId); }, writable: true, configurable: true },
+  getSectionCoverage: { value(id: string) { return getStore().getSectionCoverage(id); }, writable: true, configurable: true },
   hasUsableToc: { value(id: string, codeId?: string) { return getStore().hasUsableToc(id, codeId); }, writable: true, configurable: true },
   getTocNode: { value(id: string, p: string, codeId?: string) { return getStore().getTocNode(id, p, codeId); }, writable: true, configurable: true },
   getCodeText: { value(id: string, p: string, codeId?: string) { return getStore().getCodeText(id, p, codeId); }, writable: true, configurable: true },
